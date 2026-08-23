@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Graph Trace</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #eef0ee;
+    --surface: #fcfcfb;
+    --surface-2: #f3f4f2;
+    --ink: #1c1f1e;
+    --muted: #5b6470;
+    --border: #dde0de;
+    --match: #2a78d6;
+    --graph: #eb6834;
+    --warn: #fab219;
+    --warn-bg: #fff3d9;
+    --code-bg: #f0f1ef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121312;
+      --surface: #1a1a19;
+      --surface-2: #202220;
+      --ink: #e9ebe8;
+      --muted: #9aa3ad;
+      --border: #2c2f2c;
+      --match: #3987e5;
+      --graph: #d95926;
+      --warn: #fab219;
+      --warn-bg: #3a2f10;
+      --code-bg: #17181a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121312;
+    --surface: #1a1a19;
+    --surface-2: #202220;
+    --ink: #e9ebe8;
+    --muted: #9aa3ad;
+    --border: #2c2f2c;
+    --match: #3987e5;
+    --graph: #d95926;
+    --warn: #fab219;
+    --warn-bg: #3a2f10;
+    --code-bg: #17181a;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    line-height: 1.55;
+  }
+  main {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
+  }
+  code, .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+
+  header { display: flex; flex-direction: column; gap: 10px; }
+  .eyebrow {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    font-family: 'IBM Plex Sans Condensed', sans-serif;
+    font-weight: 700;
+    font-size: clamp(28px, 4vw, 38px);
+    margin: 0;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+  .lede {
+    font-size: 16px;
+    color: var(--muted);
+    max-width: 62ch;
+    margin: 0;
+  }
+  .lede code { color: var(--ink); background: var(--code-bg); padding: 1px 6px; border-radius: 4px; font-size: 0.92em; }
+
+  section { display: flex; flex-direction: column; gap: 14px; }
+  h2 {
+    font-family: 'IBM Plex Sans Condensed', sans-serif;
+    font-weight: 600;
+    font-size: 20px;
+    margin: 0;
+    letter-spacing: -0.005em;
+  }
+
+  figure {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 20px 18px;
+  }
+  .diagram-scroll {
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .diagram-scroll .mermaid { display: flex; justify-content: center; min-width: 900px; }
+  figcaption {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 13.5px;
+    color: var(--muted);
+    max-width: 72ch;
+  }
+  figcaption strong { color: var(--ink); font-weight: 600; }
+
+  .legend-row {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: var(--muted);
+    align-items: center;
+  }
+  .legend-item { display: flex; align-items: center; gap: 7px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .swatch.match { background: var(--match); }
+  .swatch.graph { background: var(--graph); border: 1.5px solid var(--graph); background: transparent; }
+  .swatch.warn-line { width: 16px; height: 0; border-top: 2px dashed var(--warn); border-radius: 0; }
+  .swatch.warn-dot { width: 16px; height: 0; border-top: 2px dashed var(--muted); border-radius: 0; }
+
+  .callout {
+    display: flex;
+    gap: 12px;
+    background: var(--warn-bg);
+    border: 1px solid var(--warn);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-size: 14px;
+  }
+  .callout .mark {
+    flex: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--warn);
+    color: #241a02;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13px;
+    font-family: 'IBM Plex Sans Condensed', sans-serif;
+  }
+  .callout p { margin: 0; color: var(--ink); }
+  .callout code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+
+  /* comparison bars */
+  .compare {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .compare-legend { margin-bottom: 2px; }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 190px 1fr 74px;
+    align-items: center;
+    gap: 14px;
+  }
+  .bar-row .q-label {
+    font-size: 13.5px;
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .bar-row .q-label .file {
+    display: block;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .bar-track {
+    display: flex;
+    height: 22px;
+    border-radius: 5px;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .bar-seg {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    color: #fff;
+    min-width: 0;
+  }
+  .bar-seg.match { background: var(--match); }
+  .bar-seg.graph { background: var(--graph); margin-left: 2px; }
+  .bar-total {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  footer {
+    font-size: 12.5px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+  }
+</style>
+</head>
+<body>
+
+<main>
+  <header>
+    <span class="eyebrow">repomap &middot; graph expansion trace</span>
+    <h1>What the call graph actually adds</h1>
+    <p class="lede">
+      Query <code>"worker entrypoint"</code> against <code>hackathon-aug22</code> (116 symbols).
+      Blue nodes are direct semantic matches (<code>top_k=5</code>); orange nodes were pulled in
+      by one hop of caller/callee expansion. Edges are now also scored by whether the caller's
+      file actually imports the callee &mdash; solid means confirmed, dashed means unconfirmed.
+      This is the real graph <code>search_codebase</code> returned &mdash; not a description of it.
+    </p>
+  </header>
+
+  <section>
+    <h2>The expansion, traced</h2>
+    <figure>
+      <div class="legend-row">
+        <div class="legend-item"><span class="swatch match"></span> direct match</div>
+        <div class="legend-item"><span class="swatch graph"></span> graph-expanded</div>
+        <div class="legend-item"><span class="swatch warn-dot"></span> unconfirmed edge (no import evidence)</div>
+        <div class="legend-item"><span class="swatch warn-line"></span> unconfirmed + independently verified false</div>
+      </div>
+      <div class="diagram-scroll">
+<div class="mermaid">
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'IBM Plex Mono, monospace', 'fontSize': '13px'}}}%%
+graph TD
+  parse_args_tw["_parse_args<br/><span style='font-size:10px'>test_workflow.py</span>"]
+  parse_args_start["parse_args<br/><span style='font-size:10px'>entrypoints/start.py</span>"]
+  main["main<br/><span style='font-size:10px'>&times;3 files, collapsed</span>"]
+  parse_json["_parse_json<br/><span style='font-size:10px'>test_workflow.py</span>"]
+  hello_run["HelloWorkflow.run<br/><span style='font-size:10px'>workflows/hello.py</span>"]
+  dgv_run["DangerousGoodsValidationWorkflow.run<br/><span style='font-size:10px'>cargo_release/workflow.py</span>"]
+  cargo_run["CargoReleaseWorkflow.run<br/><span style='font-size:10px'>cargo_release/workflow.py</span>"]
+  modernize_run["ModernizeFileWorkflow.run<br/><span style='font-size:10px'>code_modernization/sub_workflow.py</span>"]
+  codemod_run["CodeModernizationWorkflow.run<br/><span style='font-size:10px'>code_modernization/workflow.py</span>"]
+  insurance_run["InsuranceClaimsTriageWorkflow.run<br/><span style='font-size:10px'>insurance_claims/workflow.py</span>"]
+  linear_run["LinearWeeklySummaryWorkflow.run<br/><span style='font-size:10px'>linear_summarization/workflow.py</span>"]
+  run_workflow["run_workflow<br/><span style='font-size:10px'>test_workflow.py</span>"]
+  restart_handler["_RestartHandler<br/><span style='font-size:10px'>entrypoints/dev.py</span>"]
+  start_worker["_start_worker<br/><span style='font-size:10px'>entrypoints/dev.py</span>"]
+  restart_consume["_RestartHandler.consume_restart<br/><span style='font-size:10px'>entrypoints/dev.py</span>"]
+  stop_worker["_stop_worker<br/><span style='font-size:10px'>entrypoints/dev.py</span>"]
+  apiclient_get["ApiClient.get<br/><span style='font-size:10px'>code_modernization/.../api_client.py</span>"]
+  discover_workflows["discover_workflows<br/><span style='font-size:10px'>entrypoints/worker.py</span>"]
+
+  parse_args_tw -.->|"unconfirmed - verified false<br/>(argparse, not start.py)"| parse_args_start
+  main --> parse_args_tw
+  main --> parse_json
+  main -.-> hello_run
+  main -.-> dgv_run
+  main -.-> cargo_run
+  main -.-> modernize_run
+  main -.-> codemod_run
+  main -.-> insurance_run
+  main -.-> linear_run
+  main --> run_workflow
+  main --> restart_handler
+  main --> start_worker
+  main --> restart_consume
+  main --> stop_worker
+  main --> parse_args_start
+  main -.->|"unconfirmed - verified false<br/>(13/13 callers, sample data)"| apiclient_get
+  main --> discover_workflows
+  insurance_run -.->|"unconfirmed - verified false"| apiclient_get
+
+  classDef match fill:#2a78d6,stroke:#2a78d6,color:#ffffff,font-weight:600,rx:6,ry:6;
+  classDef hub fill:#2a78d6,stroke:#fab219,stroke-width:4px,color:#ffffff,font-weight:700,rx:6,ry:6;
+  classDef graphnode fill:#fdece2,stroke:#eb6834,color:#7a2f0e,stroke-width:1.5px,rx:6,ry:6;
+
+  class main hub;
+  class start_worker,stop_worker match;
+  class parse_args_tw,parse_json,hello_run,dgv_run,cargo_run,modernize_run,codemod_run,insurance_run,linear_run,run_workflow,restart_handler,restart_consume,parse_args_start,apiclient_get,discover_workflows graphnode;
+
+  linkStyle 0 stroke:#fab219,stroke-width:2px;
+  linkStyle 16 stroke:#fab219,stroke-width:2px;
+  linkStyle 18 stroke:#fab219,stroke-width:2px;
+</div>
+      </div>
+      <figcaption>
+        <strong>Edges now carry a real, computed confidence signal</strong> instead of hand-picked
+        guesses. <code>graph.py</code> checks whether the caller's file actually imports something naming
+        the callee's class, module, or directory. Solid edges are <code>same_file</code> (trivially true).
+        Plain-dashed edges (<code>main &rarr; HelloWorkflow.run</code> and the other example workflows) are
+        <code>unconfirmed</code> &mdash; honestly ambiguous: "main" dispatches over a registry of workflow
+        classes rather than importing each one by name, so this could be a real call routed indirectly, or
+        a collision. The amber-labeled edges are also <code>unconfirmed</code>, but independently corroborated
+        as false: <code>_parse_args</code> calls Python's own <code>argparse.ArgumentParser().parse_args()</code>,
+        misread as calling an unrelated <code>parse_args()</code> in <code class="mono">start.py</code>; and
+        every single caller of <code>ApiClient.get</code> in the whole codebase &mdash; all 13 of them, across
+        4 unrelated files &mdash; is <code>unconfirmed</code>, because that class is sample/fixture data the
+        code-modernization workflow processes, never a real dependency anything calls. "main" itself is still
+        one node representing three different <code>main()</code> functions (no per-file scoping on node
+        identity), which is why its solid edges span files that have nothing to do with each other.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Match vs. graph, across every query we've run</h2>
+    <div class="compare">
+      <div class="legend-row compare-legend">
+        <div class="legend-item"><span class="swatch match"></span> match</div>
+        <div class="legend-item" style="color:var(--graph)"><span class="swatch" style="background:var(--graph)"></span> graph-expanded</div>
+      </div>
+
+      <div class="bar-row">
+        <span class="q-label">dangerous goods validation<span class="file">cargo_release/</span></span>
+        <div class="bar-track">
+          <div class="bar-seg match" style="flex: 5 0 0%">5</div>
+          <div class="bar-seg graph" style="flex: 4 0 0%">4</div>
+        </div>
+        <span class="bar-total">9 total</span>
+      </div>
+
+      <div class="bar-row">
+        <span class="q-label">retry logic<span class="file">code_modernization/</span></span>
+        <div class="bar-track">
+          <div class="bar-seg match" style="flex: 5 0 0%">5</div>
+          <div class="bar-seg graph" style="flex: 7 0 0%">7</div>
+        </div>
+        <span class="bar-total">12 total</span>
+      </div>
+
+      <div class="bar-row">
+        <span class="q-label">sandboxed code validation<span class="file">code_modernization/</span></span>
+        <div class="bar-track">
+          <div class="bar-seg match" style="flex: 5 0 0%">5</div>
+          <div class="bar-seg graph" style="flex: 10 0 0%">10</div>
+        </div>
+        <span class="bar-total">15 total</span>
+      </div>
+
+      <div class="bar-row">
+        <span class="q-label">worker entrypoint<span class="file">3 unique of 5 matches*</span></span>
+        <div class="bar-track">
+          <div class="bar-seg match" style="flex: 3 0 0%">3</div>
+          <div class="bar-seg graph" style="flex: 15 0 0%">15</div>
+        </div>
+        <span class="bar-total">18 total</span>
+      </div>
+
+      <div class="bar-row">
+        <span class="q-label">human in the loop approval<span class="file">3 example workflows</span></span>
+        <div class="bar-track">
+          <div class="bar-seg match" style="flex: 5 0 0%">5</div>
+          <div class="bar-seg graph" style="flex: 20 0 0%">20</div>
+        </div>
+        <span class="bar-total">25 total</span>
+      </div>
+    </div>
+    <div class="callout">
+      <span class="mark">*</span>
+      <p>
+        The search returned 5 <code>"match"</code> results for "worker entrypoint," but only 3 unique
+        nodes &mdash; two of the five were duplicate lookups of the same collapsed <code>main</code> node.
+        Graph value is genuinely query-dependent: tight, single-example queries (dangerous goods, retry
+        logic) stay close to the match set; broad queries that hit a "hub" symbol like <code>main</code> or
+        a workflow's <code>.run()</code> balloon into mostly-unrelated code from other examples.
+      </p>
+    </div>
+  </section>
+
+  <footer>
+    Generated locally from the cached repomap index for <code>hackathon-aug22</code> &mdash; no new
+    embedding calls. Diagram data pulled directly from <code>index.graph</code>
+    (<code>repomap/cache.py</code>) and the same <code>search()</code> call
+    <code>search_codebase</code> uses.
+  </footer>
+</main>
+
+<script>mermaid.initialize({ startOnLoad: true, theme: 'default' });</script>
+</body>
+</html>
